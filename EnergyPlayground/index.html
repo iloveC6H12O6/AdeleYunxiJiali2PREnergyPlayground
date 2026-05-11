@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Energy Playground — Ship Simulation</title>
+  <meta name="description" content="Interactive ship-themed energy playground simulation teaching renewable and non-renewable energy generation through play.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    *{margin:0;padding:0;box-sizing:border-box;}
+    body{background:#000;overflow:hidden;font-family:'Inter',sans-serif;user-select:none;}
+    #gameCanvas{display:block;cursor:default;}
+
+    /* ── HUD ── */
+    #hud{position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10;}
+
+    /* Back button */
+    #backBtn{
+      position:absolute;top:20px;left:20px;pointer-events:all;
+      background:rgba(255,255,255,0.08);border:1.5px solid rgba(255,255,255,0.3);
+      border-radius:12px;padding:10px 20px;color:#fff;
+      font-family:'Orbitron',sans-serif;font-size:12px;cursor:pointer;
+      transition:all .3s;letter-spacing:2px;display:none;
+    }
+    #backBtn:hover{background:rgba(255,255,255,0.18);border-color:rgba(255,255,255,0.6);}
+
+    /* Power meter */
+    #powerMeter{
+      position:absolute;top:20px;left:50%;transform:translateX(-50%);
+      display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;
+    }
+    #powerLabel{
+      font-family:'Orbitron',sans-serif;font-size:11px;
+      color:rgba(0,212,184,0.8);letter-spacing:3px;text-transform:uppercase;
+    }
+    #powerBarWrap{
+      width:260px;height:12px;background:rgba(255,255,255,0.08);
+      border-radius:6px;border:1px solid rgba(0,212,184,0.3);overflow:hidden;
+      position:relative;
+    }
+    #powerBar{
+      height:100%;width:0%;background:linear-gradient(90deg,#00d4b8,#00ff88);
+      border-radius:6px;transition:width .15s ease;box-shadow:0 0 10px #00d4b8;
+    }
+    #powerKw{
+      font-family:'Orbitron',sans-serif;font-size:18px;font-weight:700;
+      color:#fff;letter-spacing:1px;
+    }
+    #powerKwUnit{font-size:11px;color:rgba(255,255,255,0.5);margin-left:4px;}
+
+    /* Credits */
+    #creditsWrap{
+      position:absolute;top:20px;right:140px;
+      display:flex;align-items:center;gap:8px;pointer-events:none;
+    }
+    #creditsIcon{font-size:18px;}
+    #creditsVal{
+      font-family:'Orbitron',sans-serif;font-size:13px;font-weight:700;
+      color:#ffe066;letter-spacing:1px;
+    }
+
+    /* X-Ray button */
+    #xrayBtn{
+      position:absolute;top:20px;right:20px;pointer-events:all;
+      background:rgba(0,212,184,0.1);border:1.5px solid #00d4b8;
+      border-radius:12px;padding:10px 18px;color:#00d4b8;
+      font-family:'Orbitron',sans-serif;font-size:11px;cursor:pointer;
+      transition:all .3s;letter-spacing:2px;
+    }
+    #xrayBtn:hover{background:rgba(0,212,184,0.25);box-shadow:0 0 16px rgba(0,212,184,0.4);}
+    #xrayBtn.active{
+      background:rgba(0,212,184,0.5);color:#000;
+      box-shadow:0 0 24px rgba(0,212,184,0.7);
+    }
+
+    /* Zone energy bars (bottom-left, shown in overview) */
+    #zoneStats{
+      position:absolute;bottom:20px;left:20px;
+      display:flex;flex-direction:column;gap:8px;pointer-events:none;
+    }
+    .zoneStatRow{display:flex;align-items:center;gap:10px;}
+    .zoneStatLabel{
+      font-family:'Orbitron',sans-serif;font-size:9px;
+      width:70px;letter-spacing:1px;
+    }
+    .zoneStatBarWrap{width:120px;height:6px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;}
+    .zoneStatBar{height:100%;width:0%;border-radius:3px;transition:width .2s;}
+
+    /* Info panel */
+    #infoPanel{
+      position:absolute;bottom:20px;left:50%;transform:translateX(-50%);
+      width:680px;max-width:92vw;background:rgba(10,14,26,0.92);
+      border:1px solid rgba(0,212,184,0.35);border-radius:16px;
+      padding:16px 24px;color:#fff;pointer-events:none;
+      backdrop-filter:blur(12px);display:none;
+    }
+    #infoPanelTitle{
+      font-family:'Orbitron',sans-serif;color:#00d4b8;
+      font-size:11px;margin-bottom:6px;letter-spacing:2px;
+    }
+    #infoPanelText{font-size:12.5px;color:rgba(255,255,255,0.78);line-height:1.55;}
+
+    /* Hint */
+    #hint{
+      position:absolute;bottom:120px;left:50%;transform:translateX(-50%);
+      color:rgba(255,255,255,0.35);font-size:12px;pointer-events:none;
+      text-align:center;font-family:'Inter',sans-serif;letter-spacing:1px;
+    }
+
+    /* Zone-specific controls overlay */
+    #z3Controls{
+      position:absolute;bottom:120px;right:30px;
+      display:none;flex-direction:column;gap:16px;pointer-events:all;
+    }
+    .ctrl-label{
+      font-family:'Orbitron',sans-serif;font-size:9px;
+      color:rgba(57,255,20,0.7);letter-spacing:2px;margin-bottom:4px;
+    }
+    #enrichSlider{
+      -webkit-appearance:none;width:180px;height:6px;border-radius:3px;
+      background:linear-gradient(90deg,#1a2035,#39ff14);outline:none;cursor:pointer;
+    }
+    #enrichSlider::-webkit-slider-thumb{
+      -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+      background:#39ff14;box-shadow:0 0 8px #39ff14;cursor:pointer;
+    }
+    #leverBtn{
+      padding:10px 20px;border:1.5px solid #39ff14;border-radius:10px;
+      background:rgba(57,255,20,0.1);color:#39ff14;
+      font-family:'Orbitron',sans-serif;font-size:11px;cursor:pointer;
+      transition:all .3s;letter-spacing:2px;
+    }
+    #leverBtn:hover{background:rgba(57,255,20,0.3);}
+    #leverBtn.active{background:rgba(57,255,20,0.6);color:#000;}
+
+    #z4Controls{
+      position:absolute;bottom:120px;right:30px;
+      display:none;flex-direction:column;gap:10px;pointer-events:all;
+    }
+    #damSlider{
+      -webkit-appearance:none;width:180px;height:6px;border-radius:3px;
+      background:linear-gradient(90deg,#1a2035,#1e90ff);outline:none;cursor:pointer;
+    }
+    #damSlider::-webkit-slider-thumb{
+      -webkit-appearance:none;width:18px;height:18px;border-radius:50%;
+      background:#1e90ff;box-shadow:0 0 8px #1e90ff;cursor:pointer;
+    }
+  </style>
+</head>
+<body>
+<canvas id="gameCanvas"></canvas>
+<div id="hud">
+  <button id="backBtn" onclick="goOverview()">← OVERVIEW</button>
+
+  <div id="powerMeter">
+    <div id="powerLabel">⚡ Total Output</div>
+    <div id="powerKw"><span id="powerNum">0</span><span id="powerKwUnit"> kW</span></div>
+    <div id="powerBarWrap"><div id="powerBar"></div></div>
+  </div>
+
+  <div id="creditsWrap">
+    <div id="creditsIcon">🪙</div>
+    <div id="creditsVal"><span id="creditsNum">0</span> kWh</div>
+  </div>
+
+  <button id="xrayBtn" onclick="toggleXray()">⬡ X-RAY</button>
+
+  <div id="zoneStats">
+    <div class="zoneStatRow">
+      <div class="zoneStatLabel" style="color:#00d4b8">ROUNDABOUT</div>
+      <div class="zoneStatBarWrap"><div class="zoneStatBar" id="z1bar" style="background:#00d4b8"></div></div>
+      <div style="font-size:10px;color:#00d4b8;font-family:'Orbitron',sans-serif;width:36px" id="z1kw">0kW</div>
+    </div>
+    <div class="zoneStatRow">
+      <div class="zoneStatLabel" style="color:#ffb347">HELM</div>
+      <div class="zoneStatBarWrap"><div class="zoneStatBar" id="z2bar" style="background:#ffb347"></div></div>
+      <div style="font-size:10px;color:#ffb347;font-family:'Orbitron',sans-serif;width:36px" id="z2kw">0kW</div>
+    </div>
+    <div class="zoneStatRow">
+      <div class="zoneStatLabel" style="color:#ff8c00">TRAMPOLINE/GAS</div>
+      <div class="zoneStatBarWrap"><div class="zoneStatBar" id="z3bar" style="background:#ff8c00"></div></div>
+      <div style="font-size:10px;color:#ff8c00;font-family:'Orbitron',sans-serif;width:36px" id="z3kw">0kW</div>
+    </div>
+    <div class="zoneStatRow">
+      <div class="zoneStatLabel" style="color:#1e90ff">WATERWHEEL</div>
+      <div class="zoneStatBarWrap"><div class="zoneStatBar" id="z4bar" style="background:#1e90ff"></div></div>
+      <div style="font-size:10px;color:#1e90ff;font-family:'Orbitron',sans-serif;width:36px" id="z4kw">0kW</div>
+    </div>
+  </div>
+
+  <div id="infoPanel">
+    <div id="infoPanelTitle"></div>
+    <p id="infoPanelText"></p>
+  </div>
+
+  <div id="hint"></div>
+
+  <!-- Zone 3 controls (Direct interaction) -->
+  <div id="z3Controls">
+  </div>
+
+  <!-- Zone 4 controls -->
+  <div id="z4Controls">
+    <div>
+      <div class="ctrl-label">DAM GATE OPENING</div>
+      <input type="range" id="damSlider" min="0" max="100" value="0">
+    </div>
+  </div>
+</div>
+
+<script src="game.js"></script>
+</body>
+</html>
